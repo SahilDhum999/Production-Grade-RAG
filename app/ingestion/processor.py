@@ -1,6 +1,7 @@
 import json
 import os
 import sys
+import time
 import uuid
 
 from langsmith import traceable
@@ -13,7 +14,7 @@ from app.ingestion.loaders.pdf import parse_pdf
 from app.ingestion.loaders.text import parse_text
 from app.logging import configure_langsmith, get_logger
 from app.services.cache import clear_query_cache
-from app.services.retrieval.embedding import embed_texts, get_embedding_dim
+from app.services.retrieval.embedding import BATCH_SIZE, embed_texts, get_embedding_dim
 
 configure_langsmith()
 logger = get_logger(__name__)
@@ -77,23 +78,29 @@ def process_file(file_path: str, filename: str, source_type: str):
         local_path = save_processed_locally(processed_data, source_type, filename)
         logger.info(f"Saved processed data → {local_path}")
 
-        # 4. Embed and index in Supabase pgvector
-        embeddings = embed_texts(chunks)
-        rows = [
-            {
-                "id": str(uuid.uuid4()),
-                "embedding": vector,
-                "content": chunk,
-                "metadata": {
-                    "source": filename,
-                    "source_type": source_type,
-                },
-            }
-            for chunk, vector in zip(chunks, embeddings)
-        ]
+        # 4. Embed and index in Supabase pgvector incrementally per batch
+        total_indexed = 0
+        for i in range(0, len(chunks), BATCH_SIZE):
+            if i > 0:
+                time.sleep(1.0)
+            chunk_batch = chunks[i : i + BATCH_SIZE]
+            embeddings = embed_texts(chunk_batch)
+            rows = [
+                {
+                    "id": str(uuid.uuid4()),
+                    "embedding": vector,
+                    "content": chunk,
+                    "metadata": {
+                        "source": filename,
+                        "source_type": source_type,
+                    },
+                }
+                for chunk, vector in zip(chunk_batch, embeddings)
+            ]
+            supabase_client.table(PGVECTOR_TABLE).upsert(rows).execute()
+            total_indexed += len(rows)
 
-        supabase_client.table(PGVECTOR_TABLE).upsert(rows).execute()
-        logger.info(f"Indexed {len(rows)} rows to Supabase pgvector from {filename}.")
+        logger.info(f"Indexed {total_indexed} rows to Supabase pgvector from {filename}.")
 
     except Exception as e:
         logger.error(f"Failed to process {filename}: {e}")

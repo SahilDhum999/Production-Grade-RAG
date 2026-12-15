@@ -134,7 +134,7 @@ pip install -r requirements.txt
 Copy `.env.example` to `.env` and fill in your credentials:
 
 - **Stored in Cloudflare AI Gateway BYOK** (`Provider Keys`): your primary Groq API key (`default`) and optional secondary key (`fallback`). Keep only `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_GATEWAY_ID`, and `CLOUDFLARE_API_TOKEN` in `.env`.
-- **Stored in `.env`**: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `POSTGRES_URI`, `REDIS_URL`, `GEMINI_API_KEY`, `JINA_API_KEY`, `LANGSMITH_API_KEY`, and `RAG_API_KEY`.
+- **Stored in `.env`**: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `POSTGRES_URI`, `REDIS_URL`, `GEMINI_API_KEY` (+ optional `GEMINI_FALLBACK_API_KEY` from a second Google account for rate-limit failover), `JINA_API_KEY`, `LANGSMITH_API_KEY`, and `RAG_API_KEY`.
 
 ---
 

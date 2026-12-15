@@ -120,17 +120,13 @@ def _check_groq_llm() -> ConnectionResult:
 
 
 def _check_gemini_embeddings() -> ConnectionResult:
-    """Verify Gemini Embeddings API accepts a probe request."""
-    if not settings.GEMINI_API_KEY:
+    """Verify Gemini Embeddings API accepts a probe request (with fallback key support)."""
+    if not settings.GEMINI_API_KEY and not settings.GEMINI_FALLBACK_API_KEY:
         return ConnectionResult("embeddings", False, "GEMINI_API_KEY not set")
     try:
-        from langchain_google_genai import GoogleGenerativeAIEmbeddings
+        from app.services.retrieval.embedding import embed_query
 
-        model = GoogleGenerativeAIEmbeddings(
-            model="models/gemini-embedding-2-preview",
-            google_api_key=settings.GEMINI_API_KEY,
-        )
-        vec = model.embed_query("probe")
+        vec = embed_query("probe")
         if not vec:
             raise RuntimeError("empty embedding vector")
         return ConnectionResult("embeddings", True, "Gemini Embeddings API reachable")
