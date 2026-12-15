@@ -12,9 +12,11 @@ BATCH_SIZE = 100
 _GEMINI_MODEL = "models/gemini-embedding-2-preview"
 _GEMINI_DIM = 3072
 _RATE_LIMIT_TOKENS = ("429", "rate", "quota", "resource_exhausted")
+_COOLDOWN_SECONDS = 60.0
 _DIRECT_EMBED_URL = (
     f"https://generativelanguage.googleapis.com/v1beta/{_GEMINI_MODEL}:batchEmbedContents"
 )
+_cooldown_until: dict[str, float] = {}
 
 
 def _cloudflare_embed_url() -> str:
@@ -98,20 +100,25 @@ def _embed_batch(batch: list[str]) -> list[list[float]]:
 
     for cycle in range(2):
         saw_rate_limit = False
-        for idx, (label, url, headers) in enumerate(targets):
+        now = time.monotonic()
+        active_targets = [t for t in targets if _cooldown_until.get(t[0], 0.0) <= now] or targets
+
+        for idx, (label, url, headers) in enumerate(active_targets):
             try:
                 return _post_batch_embed(url, headers, batch)
             except Exception as exc:
                 last_error = exc
                 if _is_rate_limit(exc):
                     saw_rate_limit = True
-                if idx < len(targets) - 1:
-                    logger.warning(f"Gemini {label} failed ({exc}); trying {targets[idx + 1][0]}.")
+                    _cooldown_until[label] = time.monotonic() + _COOLDOWN_SECONDS
+                if idx < len(active_targets) - 1:
+                    logger.warning(f"Gemini {label} failed ({exc}); switching to {active_targets[idx + 1][0]}.")
                     continue
         if saw_rate_limit and cycle == 0:
             wait = 30
             logger.warning(f"All Gemini targets hit rate limit; cooling down {wait}s before retry.")
             time.sleep(wait)
+            _cooldown_until.clear()
             continue
         break
 

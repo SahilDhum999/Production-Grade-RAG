@@ -40,6 +40,22 @@ def save_processed_locally(data: dict, source_type: str, filename: str) -> str:
     return dest
 
 
+def _existing_chunk_ids(chunk_ids: list[str]) -> set[str]:
+    """Look up already-indexed chunk IDs in Supabase (sliced to keep PostgREST URLs short)."""
+    existing: set[str] = set()
+    for i in range(0, len(chunk_ids), 100):
+        resp = (
+            supabase_client.table(PGVECTOR_TABLE)
+            .select("id")
+            .in_("id", chunk_ids[i : i + 100])
+            .execute()
+        )
+        for row in resp.data or []:
+            if "id" in row:
+                existing.add(row["id"])
+    return existing
+
+
 @traceable(name="Processing File")
 def process_file(file_path: str, filename: str, source_type: str):
     """Parse → chunk → save locally → embed → index in Supabase pgvector."""
@@ -78,16 +94,39 @@ def process_file(file_path: str, filename: str, source_type: str):
         local_path = save_processed_locally(processed_data, source_type, filename)
         logger.info(f"Saved processed data → {local_path}")
 
-        # 4. Embed and index in Supabase pgvector incrementally per batch
+        # 4. Embed and index in Supabase pgvector incrementally per batch (resumable via deterministic IDs)
+        chunk_ids = [
+            str(uuid.uuid5(uuid.NAMESPACE_URL, f"{source_type}:{filename}:{idx}"))
+            for idx in range(len(chunks))
+        ]
+        existing_ids = _existing_chunk_ids(chunk_ids)
+
+        pending = [
+            (cid, chunk)
+            for cid, chunk in zip(chunk_ids, chunks)
+            if cid not in existing_ids
+        ]
+        if not pending:
+            logger.info(f"All {len(chunks)} chunks from {filename} already indexed — skipping.")
+            return
+
+        if existing_ids:
+            logger.info(
+                f"Resuming {filename}: skipping {len(existing_ids)} already-indexed chunks, "
+                f"{len(pending)} remaining."
+            )
+
         total_indexed = 0
-        for i in range(0, len(chunks), BATCH_SIZE):
+        for i in range(0, len(pending), BATCH_SIZE):
             if i > 0:
                 time.sleep(1.0)
-            chunk_batch = chunks[i : i + BATCH_SIZE]
+            batch_pairs = pending[i : i + BATCH_SIZE]
+            batch_ids = [cid for cid, _ in batch_pairs]
+            chunk_batch = [chunk for _, chunk in batch_pairs]
             embeddings = embed_texts(chunk_batch)
             rows = [
                 {
-                    "id": str(uuid.uuid4()),
+                    "id": cid,
                     "embedding": vector,
                     "content": chunk,
                     "metadata": {
@@ -95,7 +134,7 @@ def process_file(file_path: str, filename: str, source_type: str):
                         "source_type": source_type,
                     },
                 }
-                for chunk, vector in zip(chunk_batch, embeddings)
+                for cid, chunk, vector in zip(batch_ids, chunk_batch, embeddings)
             ]
             supabase_client.table(PGVECTOR_TABLE).upsert(rows).execute()
             total_indexed += len(rows)
