@@ -1,0 +1,47 @@
+# ==============================================================================
+# ENTERPRISE AGENTIC RAG - REQUIREMENTS
+# ==============================================================================
+
+# --- CORE API & WEB FRAMEWORK ---
+fastapi                            # High-performance web framework for the API
+uvicorn[standard]                  # ASGI server to run the FastAPI app
+python-dotenv                      # Load configuration from .env files
+requests                           # HTTP client for Jina Reranker & health checks
+streamlit                          # Frontend chat dashboard
+pydantic>=2.0.0                    # Data validation and settings
+
+# --- VECTOR DB & EMBEDDINGS ---
+supabase                           # Supabase pgvector client
+langchain-google-genai             # Gemini Embeddings (models/gemini-embedding-2-preview, 3072-dim)
+
+# --- LANGCHAIN & AGENTIC ORCHESTRATION ---
+langchain                          # Core LLM orchestration
+langgraph                          # Cyclic agent workflow state machine
+langchain-openai                   # OpenAI-compatible client (Cloudflare AI Gateway BYOK / Groq)
+
+# --- DATA INGESTION & DOCUMENT PARSING ---
+python-pptx                        # PowerPoint (.pptx) parser
+python-docx                        # Word (.docx) parser
+pypdf                              # Local PDF text extraction
+pdfplumber                         # Fallback PDF parser for complex pages
+beautifulsoup4                     # Fast HTML text extraction
+
+# --- OBSERVABILITY & GUARDRAILS ---
+langsmith                          # Distributed tracing across ingestion, retrieval & agents
+nemoguardrails                     # NVIDIA NeMo Guardrails for safety & topic filtering
+
+# --- PERSISTENCE, CACHING & RELIABILITY ---
+langgraph-checkpoint-postgres      # Postgres-backed LangGraph conversation memory
+psycopg-pool                       # Connection pool for PostgresSaver
+psycopg-binary                     # PostgreSQL binary driver
+tenacity                           # Exponential backoff retries
+slowapi                            # API rate limiting
+limits                             # Rate limit backend storage (Redis / memory)
+redis                              # Upstash Redis client (rate limiting + 24h query cache)
+prometheus-client                  # Custom Prometheus counters & histograms
+prometheus-fastapi-instrumentator  # Automatic FastAPI /metrics instrumentation
+
+# --- DEV / EVALUATION ---
+ruff                               # Python linter and formatter
+ragas                              # RAG evaluation suite (planned next)
+deepeval                           # Evaluation test runner (planned next)

@@ -1,0 +1,23 @@
+# Secrets & local environments
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+env/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ruff_cache/
+.pytest_cache/
+
+# Generated ingestion artifacts & large raw noisy dataset dump
+processed_data/
+DATA/noisy_data/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log
