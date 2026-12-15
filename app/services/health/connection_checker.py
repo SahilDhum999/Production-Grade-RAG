@@ -120,9 +120,13 @@ def _check_groq_llm() -> ConnectionResult:
 
 
 def _check_gemini_embeddings() -> ConnectionResult:
-    """Verify Gemini Embeddings API accepts a probe request (with fallback key support)."""
-    if not settings.GEMINI_API_KEY and not settings.GEMINI_FALLBACK_API_KEY:
-        return ConnectionResult("embeddings", False, "GEMINI_API_KEY not set")
+    """Verify Gemini Embeddings API accepts a probe request (Cloudflare BYOK or direct key)."""
+    if (
+        not settings.CLOUDFLARE_BYOK_ENABLED
+        and not settings.GEMINI_API_KEY
+        and not settings.GEMINI_FALLBACK_API_KEY
+    ):
+        return ConnectionResult("embeddings", False, "Neither Cloudflare BYOK nor GEMINI_API_KEY set")
     try:
         from app.services.retrieval.embedding import embed_query
 

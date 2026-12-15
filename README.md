@@ -9,7 +9,7 @@ The pipeline separates technical **True Data** (Kubernetes documentation) from d
 ## Key Features
 
 - **Universal Local Ingestion Pipeline**: Parses `.pdf` (`pypdf` with `pdfplumber` fallback), `.html`/`.htm` (`BeautifulSoup4`), `.docx`, `.pptx` (`python-docx`, `python-pptx`), and `.txt` locally without external OCR services, chunks paragraphs (`<= 1500` chars), embeds with Gemini (`models/gemini-embedding-2-preview`, `3072`-dim), and indexes into Supabase `pgvector` (`document_chunks`).
-- **Cloudflare AI Gateway (BYOK) + Automatic Key Failover**: Routes LLM calls through Cloudflare AI Gateway `/compat` (`cf-aig-authorization`), keeping Groq provider keys (`default` + `fallback` alias) stored inside Cloudflare BYOK rather than `.env`, with automatic retry failover.
+- **Cloudflare AI Gateway (BYOK) + Automatic Key Failover**: Routes LLM calls (`/compat`) and Gemini Embeddings (`/google-ai-studio`) through Cloudflare AI Gateway (`cf-aig-authorization`), keeping both Groq and Google AI Studio provider keys (`default` + `fallback` alias) stored inside Cloudflare BYOK rather than `.env`, with automatic retry failover.
 - **NeMo Guardrails Gate**: Screens every uncached query with `qwen/qwen3.8-27b` (`max_tokens=256`) across stacked Colang flows for greetings, farewells, capability questions, off-topic refusals, and jailbreak/prompt-injection protection.
 - **Agentic LangGraph Orchestration**:
   - **Planner Node** (`openai/gpt-oss-120b`): Inspects conversation history to skip retrieval for memory/conversational turns (`CONVERSATIONAL`) or rewrite technical queries into sharp search terms.
@@ -133,8 +133,8 @@ pip install -r requirements.txt
 
 Copy `.env.example` to `.env` and fill in your credentials:
 
-- **Stored in Cloudflare AI Gateway BYOK** (`Provider Keys`): your primary Groq API key (`default`) and optional secondary key (`fallback`). Keep only `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_GATEWAY_ID`, and `CLOUDFLARE_API_TOKEN` in `.env`.
-- **Stored in `.env`**: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `POSTGRES_URI`, `REDIS_URL`, `GEMINI_API_KEY` (+ optional `GEMINI_FALLBACK_API_KEY` from a second Google account for rate-limit failover), `JINA_API_KEY`, `LANGSMITH_API_KEY`, and `RAG_API_KEY`.
+- **Stored in Cloudflare AI Gateway BYOK** (`Provider Keys`): your primary (`default`) and optional backup (`fallback`) keys for **Groq** and **Google AI Studio**. Keep only `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_GATEWAY_ID`, and `CLOUDFLARE_API_TOKEN` in `.env`.
+- **Stored in `.env`**: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `POSTGRES_URI`, `REDIS_URL`, `JINA_API_KEY`, `LANGSMITH_API_KEY`, and `RAG_API_KEY` (with optional `GEMINI_API_KEY` / `GEMINI_FALLBACK_API_KEY` only if not using Cloudflare BYOK for Gemini).
 
 ---
 
