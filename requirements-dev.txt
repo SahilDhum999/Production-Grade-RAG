@@ -1,0 +1,6 @@
+-r requirements.txt
+
+# --- DEV / LINT / EVALUATION (not needed in Render production container) ---
+ruff
+ragas
+deepeval
