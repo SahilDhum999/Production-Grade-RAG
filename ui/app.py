@@ -11,13 +11,25 @@ logger = logging.getLogger("ui")
 if not logger.handlers:
     logging.basicConfig(level=logging.INFO)
 
-# Load environment variables explicitly from the root directory
+# Load environment variables explicitly from the root directory (for local development)
 env_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".env"))
 load_dotenv(dotenv_path=env_path)
 
+
+def _get_setting(key: str, default: str = "") -> str:
+    """Read config from environment variables first, falling back to Streamlit secrets."""
+    val = os.getenv(key)
+    if val:
+        return val
+    try:
+        return str(st.secrets.get(key, default))
+    except Exception:
+        return default
+
+
 LANGSMITH_STATUS = (
-    f"Enabled ({os.getenv('LANGSMITH_PROJECT', 'production-grade-rag')})"
-    if os.getenv("LANGSMITH_API_KEY")
+    f"Enabled ({_get_setting('LANGSMITH_PROJECT', 'production-grade-rag')})"
+    if _get_setting("LANGSMITH_API_KEY")
     else "Standby (LANGSMITH_API_KEY not set)"
 )
 
@@ -69,12 +81,12 @@ if prompt := st.chat_input("Ask about your documentation..."):
     with st.chat_message("assistant"):
         with st.status("Agent is thinking...", expanded=True) as status:
             try:
-                base_url = os.getenv("BACKEND_URL", "http://localhost:8000")
+                base_url = _get_setting("BACKEND_URL", "http://localhost:8000").rstrip("/")
                 url = f"{base_url}/query"
                 payload = {"q": prompt, "thread_id": st.session_state.session_id}
                 headers = {
                     "Content-Type": "application/json",
-                    "Authorization": f"Bearer {os.getenv('RAG_API_KEY', '')}",
+                    "Authorization": f"Bearer {_get_setting('RAG_API_KEY')}",
                 }
                 response = requests.post(url, json=payload, headers=headers, timeout=180)
                 try:
