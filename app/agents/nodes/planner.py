@@ -32,20 +32,23 @@ def planner_node(state: AgentState):
     "{user_message}"
 
     Task:
-    1. If the latest message is a greeting (hi, hello) or a question that can be answered using ONLY the conversation history above (e.g., "what is my name"), respond with 'CONVERSATIONAL'.
-    2. If it is a technical question about Kubernetes, Intel, or Networking that requires fresh documentation, output a refined search query.
+    1. Return 'CONVERSATIONAL' if the latest message is ANY non-technical conversational turn:
+       - Greetings, farewells, thanks, or small talk (e.g., "hi", "how are you", "thanks", "ok")
+       - User introductions or personal facts/statements (e.g., "my name is Sahil", "I work on Kubernetes")
+       - Follow-up or memory questions answerable from CONVERSATION HISTORY above (e.g., "what is my name?")
+    2. Return a refined technical search query ONLY if the message asks a technical question (e.g., about Kubernetes, Intel hardware, Networking, or system architecture) that requires retrieving documentation.
 
-    Output ONLY 'CONVERSATIONAL' or the search query.
+    Output ONLY 'CONVERSATIONAL' or the search query (no quotes, no explanation).
     """
 
     decision = invoke_langchain_with_fallback(
         prompt,
         feature="planner",
         model=settings.GROQ_PLANNER_MODEL,
-    )
+    ).strip().strip("'\"")
     logger.info(f"Intent identified: {decision}")
 
-    if decision == "CONVERSATIONAL":
+    if not decision or decision.upper() == "CONVERSATIONAL":
         return {
             "current_query": "CONVERSATIONAL",
             "status": "Handling conversationally (using memory)...",

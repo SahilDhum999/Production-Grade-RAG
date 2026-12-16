@@ -31,6 +31,14 @@ def initialize_rails() -> None:
     config = RailsConfig.from_content(colang_content=COLANG_CONTENT, yaml_content=YAML_CONTENT)
 
     _rails = LLMRails(config, llm=guard_llm)
+    try:
+        # Preload NeMo Guardrails' internal fastembed ONNX model at startup so the
+        # first live chat request doesn't spend ~16s downloading it from Hugging Face.
+        from fastembed import TextEmbedding
+
+        list(TextEmbedding("sentence-transformers/all-MiniLM-L6-v2").embed(["warmup"]))
+    except Exception as exc:
+        logger.warning(f"NeMo Guardrails embedding warmup skipped ({exc}).")
     mode = "Cloudflare BYOK" if settings.CLOUDFLARE_BYOK_ENABLED else "Groq"
     logger.info(f"🛡️ NeMo Guardrails initialised ({settings.GROQ_GUARDRAILS_MODEL} via {mode}).")
 
