@@ -1,6 +1,7 @@
 from langsmith import traceable
 
 from app.agents.state import AgentState
+from app.config import settings
 from app.gateway import invoke_langchain_with_fallback
 from app.logging import get_logger
 
@@ -37,7 +38,11 @@ def planner_node(state: AgentState):
     Output ONLY 'CONVERSATIONAL' or the search query.
     """
 
-    decision = invoke_langchain_with_fallback(prompt, feature="planner")
+    decision = invoke_langchain_with_fallback(
+        prompt,
+        feature="planner",
+        model=settings.GROQ_PLANNER_MODEL,
+    )
     logger.info(f"Intent identified: {decision}")
 
     if decision == "CONVERSATIONAL":

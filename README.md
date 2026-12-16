@@ -12,7 +12,7 @@ The pipeline separates technical **True Data** (Kubernetes documentation) from d
 - **Cloudflare AI Gateway (BYOK) + Automatic Key Failover**: Routes LLM calls (`/compat`) and Gemini Embeddings (`/google-ai-studio`) through Cloudflare AI Gateway (`cf-aig-authorization`), keeping both Groq and Google AI Studio provider keys (`default` + `fallback` alias) stored inside Cloudflare BYOK rather than `.env`, with automatic retry failover.
 - **NeMo Guardrails Gate**: Screens every uncached query with `qwen/qwen3.8-27b` (`max_tokens=256`) across stacked Colang flows for greetings, farewells, capability questions, off-topic refusals, and jailbreak/prompt-injection protection.
 - **Agentic LangGraph Orchestration**:
-  - **Planner Node** (`openai/gpt-oss-120b`): Inspects conversation history to skip retrieval for memory/conversational turns (`CONVERSATIONAL`) or rewrite technical queries into sharp search terms.
+  - **Planner Node** (`openai/gpt-oss-20b`): Inspects conversation history to skip retrieval for memory/conversational turns (`CONVERSATIONAL`) or rewrite technical queries into sharp search terms.
   - **Retriever Node**: Fetches top-15 candidates from Supabase `match_document_chunks` RPC and reranks them to top-5 using **Jina Reranker v3.5** (`jina-reranker-v3.5`).
   - **Responder Node**: Generates strictly grounded, scope-adaptive technical answers (concise for broad `"What is X?"` questions, structured and detailed for deep architectural questions).
 - **Durable Conversation Memory (`PostgresSaver`)**: Persists LangGraph checkpoints in Supabase Postgres (`POSTGRES_URI`), enabling multi-turn follow-ups across restarts.
@@ -60,7 +60,7 @@ flowchart TD
 | Frontend UI | Streamlit |
 | Agent Orchestration | LangChain + LangGraph (`PostgresSaver`) |
 | LLM Gateway | Cloudflare AI Gateway BYOK (`/compat`, `default` -> `fallback` alias) |
-| LLMs | Groq `openai/gpt-oss-120b` (Planner & Responder), `qwen/qwen3.8-27b` (Guardrails) |
+| LLMs | Groq `openai/gpt-oss-120b` (Responder), `openai/gpt-oss-20b` (Planner), `qwen/qwen3.8-27b` (Guardrails) |
 | Safety Guardrails | NVIDIA NeMo Guardrails (Colang intent & jailbreak flows) |
 | Vector Database | Supabase (`pgvector` + `match_document_chunks` RPC) |
 | Embeddings | Gemini `models/gemini-embedding-2-preview` (3072-dim) |

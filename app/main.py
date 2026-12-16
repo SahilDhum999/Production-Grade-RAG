@@ -16,7 +16,6 @@ from app.guardrails import guard, initialize_rails
 from app.health import router as health_router
 from app.logging import configure_langsmith, get_logger, set_request_id
 from app.services.cache import get_cached_response, set_cached_response
-from app.services.health.connection_checker import check_all_connections, log_connection_summary
 
 configure_langsmith()
 logger = get_logger(__name__)
@@ -156,12 +155,19 @@ def startup_event():
 
     app.state.rate_limiter_enabled = _init_rate_limiter()
 
-    # Verify all external dependencies are reachable.
-    connection_results = check_all_connections()
-    all_healthy = log_connection_summary(connection_results)
-    if settings.STRICT_STARTUP and not all_healthy:
-        failed = [name for name, r in connection_results.items() if not r.healthy]
-        raise RuntimeError(f"STRICT_STARTUP enabled; failing services: {', '.join(failed)}")
+    # Run external connection probes on startup only when STRICT_STARTUP is enabled;
+    # otherwise /ready performs live checks without slowing down cold starts.
+    if settings.STRICT_STARTUP:
+        from app.services.health.connection_checker import (
+            check_all_connections,
+            log_connection_summary,
+        )
+
+        connection_results = check_all_connections()
+        all_healthy = log_connection_summary(connection_results)
+        if not all_healthy:
+            failed = [name for name, r in connection_results.items() if not r.healthy]
+            raise RuntimeError(f"STRICT_STARTUP enabled; failing services: {', '.join(failed)}")
 
     if not settings.API_KEY:
         logger.warning("🔓 RAG_API_KEY is not set — /query is open to anyone. Set it in production.")
